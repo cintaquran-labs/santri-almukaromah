@@ -1,0 +1,224 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Pillar 0: Default-deny global safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Shared hardened primitives
+    function isValidId(id) {
+      return id is string
+        && id.size() >= 1
+        && id.size() <= 128
+        && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidDisplayName(name) {
+      return name is string && name.size() >= 2 && name.size() <= 28;
+    }
+
+    function isValidHexColor(hex) {
+      return hex is string && hex.size() == 7 && hex.matches('^#[0-9a-fA-F]{6}$');
+    }
+
+    function isValidAvatarKind(kind) {
+      return kind is string && kind in ['santri', 'santriwati', 'custom'];
+    }
+
+    function isValidDateStr(dateStr) {
+      return dateStr is string
+        && dateStr.size() <= 10
+        && (dateStr == '' || dateStr.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$'));
+    }
+
+    function isValidLeaderboardEntry(data) {
+      return data.keys().hasAll([
+          'uid',
+          'displayName',
+          'avatarKind',
+          'robeColor',
+          'bestScore',
+          'bestDistance',
+          'nightRun',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid',
+          'displayName',
+          'avatarKind',
+          'robeColor',
+          'bestScore',
+          'bestDistance',
+          'nightRun',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.uid is string
+        && data.uid.size() >= 1
+        && data.uid.size() <= 128
+        && data.uid == request.auth.uid
+        && isValidDisplayName(data.displayName)
+        && isValidAvatarKind(data.avatarKind)
+        && isValidHexColor(data.robeColor)
+        && data.bestScore is int
+        && data.bestScore >= 0
+        && data.bestScore <= 10000000
+        && data.bestDistance is int
+        && data.bestDistance >= 0
+        && data.bestDistance <= 1000000
+        && data.nightRun is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidUserProgress(data) {
+      return data.keys().hasAll([
+          'uid',
+          'displayName',
+          'bestScore',
+          'bestDistance',
+          'coins',
+          'totalRuns',
+          'dailyStreak',
+          'lastDailyClaim',
+          'unlockedAchievements',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid',
+          'displayName',
+          'bestScore',
+          'bestDistance',
+          'coins',
+          'totalRuns',
+          'dailyStreak',
+          'lastDailyClaim',
+          'unlockedAchievements',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.uid is string
+        && data.uid.size() >= 1
+        && data.uid.size() <= 128
+        && data.uid == request.auth.uid
+        && isValidDisplayName(data.displayName)
+        && data.bestScore is int
+        && data.bestScore >= 0
+        && data.bestScore <= 10000000
+        && data.bestDistance is int
+        && data.bestDistance >= 0
+        && data.bestDistance <= 1000000
+        && data.coins is int
+        && data.coins >= 0
+        && data.coins <= 10000000
+        && data.totalRuns is int
+        && data.totalRuns >= 0
+        && data.totalRuns <= 1000000
+        && data.dailyStreak is int
+        && data.dailyStreak >= 0
+        && data.dailyStreak <= 3650
+        && isValidDateStr(data.lastDailyClaim)
+        && data.unlockedAchievements is list
+        && data.unlockedAchievements.size() <= 20
+        && (data.unlockedAchievements.size() == 0 || data.unlockedAchievements[0] is string)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Public global leaderboard (no PII, doc ID strictly equals player UID)
+    match /leaderboard/{entryId} {
+      allow get: if isValidId(entryId);
+      allow list: if resource.data.bestScore >= 0
+        && resource.data.bestScore <= 10000000
+        && request.query.limit <= 50;
+
+      allow create: if isVerifiedUser()
+        && isValidId(entryId)
+        && entryId == request.auth.uid
+        && isValidLeaderboardEntry(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser()
+        && isValidId(entryId)
+        && entryId == request.auth.uid
+        && isValidLeaderboardEntry(incoming())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().bestScore >= existing().bestScore
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'displayName',
+          'avatarKind',
+          'robeColor',
+          'bestScore',
+          'bestDistance',
+          'nightRun',
+          'updatedAt'
+        ]);
+
+      allow delete: if isVerifiedUser()
+        && isValidId(entryId)
+        && entryId == request.auth.uid;
+    }
+
+    // Private player progress document strictly isolated to owner
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+
+      allow create: if isVerifiedUser()
+        && isOwner(userId)
+        && isValidId(userId)
+        && isValidUserProgress(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser()
+        && isOwner(userId)
+        && isValidId(userId)
+        && isValidUserProgress(incoming())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().bestScore >= existing().bestScore
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'displayName',
+          'bestScore',
+          'bestDistance',
+          'coins',
+          'totalRuns',
+          'dailyStreak',
+          'lastDailyClaim',
+          'unlockedAchievements',
+          'updatedAt'
+        ]);
+
+      allow delete: if false;
+    }
+  }
+}

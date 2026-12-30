@@ -1,0 +1,149 @@
+{
+  "entities": {
+    "LeaderboardEntry": {
+      "title": "LeaderboardEntry",
+      "description": "Public global high-score record for Santri Al-Mukaromah without any PII.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Auth UID of the player.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Public nickname shown on the leaderboard.",
+          "minLength": 2,
+          "maxLength": 28
+        },
+        "avatarKind": {
+          "type": "string",
+          "enum": ["santri", "santriwati", "custom"],
+          "description": "Character preset type used in the run."
+        },
+        "robeColor": {
+          "type": "string",
+          "description": "Hex color of the player's robe for avatar accent.",
+          "pattern": "^#[0-9a-fA-F]{6}$",
+          "maxLength": 7
+        },
+        "bestScore": {
+          "type": "integer",
+          "description": "Player's highest verified run score (0 to 10,000,000)."
+        },
+        "bestDistance": {
+          "type": "integer",
+          "description": "Distance in meters achieved on the best run."
+        },
+        "nightRun": {
+          "type": "boolean",
+          "description": "Whether the best run took place in night mode."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the leaderboard entry was first created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the last high-score update."
+        }
+      },
+      "required": [
+        "uid",
+        "displayName",
+        "avatarKind",
+        "robeColor",
+        "bestScore",
+        "bestDistance",
+        "nightRun",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "UserProgress": {
+      "title": "UserProgress",
+      "description": "Private player progress synced per authenticated user.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Auth UID of the owner.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Player's chosen nickname.",
+          "minLength": 2,
+          "maxLength": 28
+        },
+        "bestScore": {
+          "type": "integer",
+          "description": "Highest score achieved locally/online."
+        },
+        "bestDistance": {
+          "type": "integer",
+          "description": "Longest distance in meters."
+        },
+        "coins": {
+          "type": "integer",
+          "description": "Accumulated barokah coins balance."
+        },
+        "totalRuns": {
+          "type": "integer",
+          "description": "Total completed runs."
+        },
+        "dailyStreak": {
+          "type": "integer",
+          "description": "Current daily reward claim streak count."
+        },
+        "lastDailyClaim": {
+          "type": "string",
+          "description": "ISO date string (YYYY-MM-DD) of last daily reward claim.",
+          "maxLength": 10,
+          "pattern": "^([0-9]{4}-[0-9]{2}-[0-9]{2})?$"
+        },
+        "unlockedAchievements": {
+          "type": "array",
+          "description": "Bounded list of unlocked achievement IDs (max 20)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when user progress was initialized."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when user progress was last updated."
+        }
+      },
+      "required": [
+        "uid",
+        "displayName",
+        "bestScore",
+        "bestDistance",
+        "coins",
+        "totalRuns",
+        "dailyStreak",
+        "lastDailyClaim",
+        "unlockedAchievements",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/leaderboard/{entryId}": {
+      "schema": { "$ref": "#/entities/LeaderboardEntry" },
+      "description": "Global online leaderboard (one document per player UID, no PII)."
+    },
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProgress" },
+      "description": "Private player progress and reward state strictly scoped to owner."
+    }
+  }
+}

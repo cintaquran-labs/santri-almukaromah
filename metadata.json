@@ -1,0 +1,6 @@
+{
+  "name": "Santri Al-Mukaromah",
+  "description": "Game lari jarak jauh 3D minimalis elegan bertema pesantren dengan kontrol satu sentuhan, kustomisasi santri, mode malam indah, hadiah harian, pencapaian, dan leaderboard global.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -47,6 +47,8 @@ import { AchievementsPanel } from './components/AchievementsPanel';
 import { DailyRewardsPanel } from './components/DailyRewardsPanel';
 import { ShareSheet } from './components/ShareSheet';
 import { VehiclePanel } from './components/VehiclePanel';
+import { PWAInstallButton } from './components/PWAInstallButton';
+import { OfflineIndicator } from './components/OfflineIndicator';
 
 type ActiveModal =
   | 'none'
@@ -325,6 +327,8 @@ function SantriGameApp() {
         </div>
       )}
 
+      <OfflineIndicator />
+
       {/* ================= MENU OVERLAY ================= */}
       {hud.phase === 'menu' && (
         <div className="pointer-events-none fixed inset-0 z-20 flex flex-col justify-between p-4 sm:p-6">
@@ -343,6 +347,11 @@ function SantriGameApp() {
             </div>
 
             <div className="pointer-events-auto flex items-center gap-2">
+              <PWAInstallButton
+                glassSurface={glassSurface}
+                isNight={isNight}
+                onNotify={showToast}
+              />
               <button
                 type="button"
                 onClick={toggleNightMode}
